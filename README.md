@@ -72,9 +72,9 @@ exGauss_commentary/
   |---|---|
   | R | 4.6.1 |
   | bayestestR | 0.18.1 |
-  | brms | 2.23.0 |
+  | brms | 2.23.2 (GitHub dev; needed for `backend = "stanli"`) |
   | cmdstanr | 0.9.0 |
-  | cogmod | 0.0.21 |
+  | cogmod | 0.3.6 |
   | emmeans | 2.0.4 |
   | fs | 2.1.0 |
   | ggdist | 3.3.3 |
@@ -86,10 +86,15 @@ exGauss_commentary/
   | qs2 | 0.2.2 |
   | ragg | 1.5.2 |
   | rmarkdown | 2.31 |
+  | stanli | 0.31.0 |
   | tidyverse | 2.0.0 |
   | tinytable | 0.17.0 |
 
-  Plus a working **CmdStan** install (the Stan sampling backend used via `cmdstanr`).
+  Models are fit with the **stanli** backend (`backend = "stanli"`), which needs
+  no C++ toolchain: install it with
+  `install.packages("stanli", repos = c("https://seantalts.r-universe.dev", "https://cloud.r-project.org"))`
+  and run `stanli::stanli_install()` once. CmdStan via `cmdstanr` still works as
+  a drop-in alternative (`backend = "cmdstanr"`).
 
 **Render** (from inside `ms/`):
 

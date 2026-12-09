@@ -11,11 +11,14 @@ library(qs2)
 # -------------------------------------------------------------------------
 # 1. Setup Classical Ex-Gaussian Family ({cogmod})
 # -------------------------------------------------------------------------
-# Uses cogmod's rt_exgaussian() family and rt_exgaussian_stanvars().
-# In this classical parameterization:
-#   - mu is the location parameter of the Gaussian component (identity link)
-#   - tau is the mean of the exponential component (softplus link, response scale)
-#   - sigma is the SD of the Gaussian component (softplus link, response scale)
+# Uses cogmod's cogmod_exgaussian() family and cogmod_exgaussian_stanvars()
+# (cogmod >= 0.3.6). In this classical parameterization:
+#   - mu is the location parameter of the Gaussian component (identity link,
+#     the cogmod default)
+#   - tau is the mean of the exponential component (log link; cogmod's default
+#     is softplus, overridden via link_tau = "log" as in ms.qmd)
+#   - sigma is the SD of the Gaussian component (log link; cogmod's default is
+#     softplus, overridden via link_sigma = "log" as in ms.qmd)
 
 # -------------------------------------------------------------------------
 # 2. Load and Filter Exp 1 Data
@@ -75,8 +78,8 @@ contrasts(exp1_data_to_include$PrimeDuration) <- c(-.5, .5)
 # -------------------------------------------------------------------------
 # Setting priors for the classical model (via {cogmod}):
 #   - mu submodel (identity link): typical RT intercept centered around 500 ms, effects centered around 0.
-#   - tau submodel (softplus link): response scale intercept centered around 100 ms, effects centered around 0.
-#   - sigma submodel (softplus link): response scale intercept centered around 60 ms.
+#   - tau submodel (log link): intercept centered at log(100 ms), effects centered around 0 on the log scale.
+#   - sigma submodel (log link): intercept centered at log(60 ms).
 priors_classical <- c(
   # Gaussian location mu: Intercept & effects
   prior(normal(500, 100), class = "Intercept"),
@@ -84,50 +87,19 @@ priors_classical <- c(
   prior(normal(0, 100), class = "b", coef = "PrimeDuration1"),
   prior(normal(0, 100), class = "b", coef = "Condition1:PrimeDuration1"),
   
-  # Exponential tail tau (response scale, via cogmod's softplus link): Intercept & effects
-  prior(normal(100, 50), class = "Intercept", dpar = "tau"),
-  prior(normal(0, 50), class = "b", dpar = "tau"),
+  # Exponential tail tau (log scale): Intercept & effects
+  prior(normal(log(100), 0.5), class = "Intercept", dpar = "tau"),
+  prior(normal(0, 0.5), class = "b", dpar = "tau"),
   
-  # Gaussian SD sigma (response scale): Intercept
-  prior(normal(60, 30), class = "Intercept", dpar = "sigma")
+  # Gaussian SD sigma (log scale): Intercept
+  prior(normal(log(60), 0.5), class = "Intercept", dpar = "sigma")
 )
 
 # -------------------------------------------------------------------------
-# 5. Initialization Function
+# 5. Data subset passed to brm()
 # -------------------------------------------------------------------------
-# Filter the dataset first to match the exact subset of data passed to brm().
-# This ensures that the number of unique sources (participants) and targets
-# used for initial value dimensions matches what Stan declares.
 data_fit <- exp1_data_to_include %>% 
   filter(corr == 1 & StimulusType == "Word" & rt > 250 & rt < 1800)
-
-N_source <- length(unique(data_fit$source))
-N_target <- length(unique(data_fit$Target))
-
-# A complete function to generate sensible initial values for all parameters.
-# We initialize all intercepts, coefficients, standard deviations, standardized random effects,
-# and Cholesky correlation factors to highly stable starting values.
-init_classical <- function() {
-  list(
-    Intercept = 500,        # Gaussian location component (identity link)
-    Intercept_sigma = 60,   # Gaussian SD (response scale, softplus link)
-    Intercept_tau = 100,    # Exponential tail (response scale, softplus link)
-    b = rep(0, 3),          # Population-level effects on mu
-    b_tau = rep(0, 3),      # Population-level effects on tau
-    sd_1 = rep(30, 4),      # Subject-level SDs for mu (identity scale, in ms)
-    sd_2 = rep(30, 4),      # Target-level SDs for mu (identity scale, in ms)
-    sd_3 = rep(0.1, 4),     # Subject-level SDs for tau (small to prevent overflow)
-    sd_4 = rep(0.1, 4),     # Target-level SDs for tau (small to prevent overflow)
-    z_1 = matrix(0, nrow = 4, ncol = N_source),  # Standardized random effects for source (mu)
-    z_2 = matrix(0, nrow = 4, ncol = N_target),  # Standardized random effects for Target (mu)
-    z_3 = matrix(0, nrow = 4, ncol = N_source),  # Standardized random effects for source (tau)
-    z_4 = matrix(0, nrow = 4, ncol = N_target),  # Standardized random effects for Target (tau)
-    L_1 = diag(4),          # Cholesky factor of correlation matrix for source (mu)
-    L_2 = diag(4),          # Cholesky factor of correlation matrix for Target (mu)
-    L_3 = diag(4),          # Cholesky factor of correlation matrix for source (tau)
-    L_4 = diag(4)           # Cholesky factor of correlation matrix for Target (tau)
-  )
-}
 
 # -------------------------------------------------------------------------
 # 6. Fit Classical Ex-Gaussian model
@@ -147,12 +119,16 @@ blmm_exp1_classical_rt <- brm(
   iter = 5000,
   chains = 4,
   prior = priors_classical,
-  family = rt_exgaussian(),
-  stanvars = rt_exgaussian_stanvars(),
-  inits = init_classical,
+  family = cogmod_exgaussian(
+    link_mu = "identity",
+    link_sigma = "log",
+    link_tau = "log"
+  ),
+  stanvars = cogmod_exgaussian_stanvars(),
+  init = 0, # start all parameters at 0 on the unconstrained scale
   cores = 4, 
-  backend = "cmdstanr", 
-  threads = threading(2)
+  backend = "stanli",
+  seed = 1234
 )
 
 # Save the classical model output

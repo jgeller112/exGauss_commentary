@@ -155,7 +155,7 @@ In this paper, we demonstrate what the default parameterization of the ex-Gaussi
 
 To demonstrate the issue with fitting the default ex-Gaussian model in {brms}, we simulate data using a comparison adapted from one of our own studies [@geller2025] in R [version 4.6.1, @R][^1]. In @geller2025, we examined how perceptual disfluency—manipulated by varying the level of blur applied to letter strings influenced reaction times in a lexical decision task (LDT; i.e., is this letter string a word?), and whether these effects were related to how well someone remembers the words in a recognition memory task. In that study, low blur words affected early stages of encoding, reflected in the Gaussian location parameter $\mu$, but not the later, tail component captured by $\tau$. For the present illustration, however, we construct a sharper scenario in which $\mu$ and $\tau$ differ in opposite directions so that the two conditions share the same expected reaction time. Using the classical ex-Gaussian parameterization implemented in the {cogmod} package [@makowski2026cogmod], we simulate ex-Gaussian data for clearly presented and low-blur words in which $\mu$ is set to 500 ms and 550 ms, $\tau$ to 100 ms and 50 ms, and $\sigma$ to 60 ms in both conditions (see @tbl-exgauss).
 
-[^1]: We used the following R packages: bayestestR v. 0.18.1 [@bayestestR], brms v. 2.23.0 [@brms2017; @brms2018; @brms2021], cogmod v. 0.0.21 [@makowski2026cogmod], emmeans v. 2.0.4 [@emmeans], fs v. 2.1.0 [@fs], ggdist v. 3.3.3 [@ggdist2024; @ggdist2025], here v. 1.0.2 [@here], modelbased v. 0.16.0 [@makowski2025modelbased], parameters v. 0.29.2 [@parameters], patchwork v. 1.3.2 [@patchwork], qs2 v. 0.2.2 [@qs2], ragg v. 1.5.2 [@ragg], rmarkdown v. 2.31 [@rmarkdown2018; @rmarkdown2020; @rmarkdown2026], tidyverse v. 2.0.0 [@tidyverse], tinytable v. 0.17.0 [@tinytable]. In addition, we use rix [@rix] which uses the nix package and software ecosystem to ensure computational reproducibility.
+[^1]: We used the following R packages: bayestestR v. 0.18.1 [@bayestestR], brms v. **2.23.2** [@brms2017; @brms2018; @brms2021], cogmod v. **0.3.6** [@makowski2026cogmod], emmeans v. 2.0.4 [@emmeans], fs v. 2.1.0 [@fs], ggdist v. 3.3.3 [@ggdist2024; @ggdist2025], here v. 1.0.2 [@here], modelbased v. 0.16.0 [@makowski2025modelbased], parameters v. 0.29.2 [@parameters], patchwork v. 1.3.2 [@patchwork], qs2 v. 0.2.2 [@qs2], ragg v. 1.5.2 [@ragg], **stanli v. 0.31.0 [@stanli],** rmarkdown v. 2.31 [@rmarkdown2018; @rmarkdown2020; @rmarkdown2026], tidyverse v. 2.0.0 [@tidyverse], tinytable v. 0.17.0 [@tinytable]. In addition, we use rix [@rix] which uses the nix package and software ecosystem to ensure computational reproducibility.
 
 ```{r}
 #| label: setup
@@ -271,8 +271,8 @@ d <- data.frame(
 parameter_index <- as.integer(d$Blur)
 
 # Draw reaction times from the classical ex-Gaussian using each trial's
-# condition values, via {cogmod}'s rrt_exgaussian() generator.
-d$rt <- cogmod::rrt_exgaussian(
+# condition values, via {cogmod}'s rcogmod_exgaussian() generator.
+d$rt <- cogmod::rcogmod_exgaussian(
   n = nrow(d),
   mu = sim_params$mu[parameter_index],
   sigma = sim_params$sigma[parameter_index],
@@ -475,7 +475,7 @@ priors_table <- data.frame(
   Notes = c(
     "Same form; centered on each parameterization's reference-condition value (E(RT) = 600 ms vs. Gaussian location = 500 ms); both mu and E(RT) use an identity link, so both priors are on the response scale",
     "Identical across parameterizations; no assumed direction for the effect of Blur",
-    "Identical form in both models: brms's native `exgaussian()` and {cogmod}'s `rt_exgaussian()` (here fit with `link_tau = \"log\"`) both use a log link for the exponential component, so the prior is on the log scale, centered at log(100 ms)",
+    "Identical form in both models: brms's native `exgaussian()` and {cogmod}'s `cogmod_exgaussian()` (here fit with `link_tau = \"log\"`) both use a log link for the exponential component, so the prior is on the log scale, centered at log(100 ms)",
     "Identical across parameterizations; no assumed direction for the effect of Blur, expressed on the log scale",
     "Only the classical model estimates sigma explicitly; fit with `link_sigma = \"log\"`, so the prior is on the log scale, centered at log(60 ms)"
   )
@@ -510,7 +510,7 @@ fit_brms <- brm(
   chains = 2,
   iter = 2000, 
   warmup = 500,
-  backend = "cmdstanr",
+  backend = "stanli",
   cores = 4,
   seed = 1234, # reproducible draws
   file = file.path(fits_dir, "fit-default"), # cache: skip refitting if unchanged
@@ -699,15 +699,17 @@ As shown in @tbl-default-contrast, the default model correctly recovers a near-z
 
 ## Classical Ex-Gaussian Parameterization
 
-As we have shown above, the default parameterization yields the expected RT of the entire distribution. We can instead fit the model using the `rt_exgaussian()` family from the {cogmod} package, which implements the classical ex-Gaussian parameterization. In this model, $\mu$ represents the location of the Gaussian component and $\tau$ represents the mean of the exponential component.
+As we have shown above, the default parameterization yields the expected RT of the entire distribution. We can instead fit the model using the **`cogmod_exgaussian()`** family from the {cogmod} package, which implements the classical ex-Gaussian parameterization. In this model, $\mu$ represents the location of the Gaussian component and $\tau$ represents the mean of the exponential component.
 
-By default, {cogmod} links all three parameters with a softplus function, rather than the identity or log links {brms} typically applies. An identity link would let the linear predictor cross zero, which is invalid for all three parameters, since $\mu$ must stay positive to represent a genuine RT-scale location, and $\sigma$ and $\tau$ are positive by definition. Softplus keeps the positivity constraint but behaves almost linearly away from zero, which is convenient in principle — but only in the positive direction, and only once the linear predictor is comfortably greater than zero: $\text{softplus}(x) = \log(1+e^x) \to x$ as $x \to \infty$, but $\text{softplus}(x) \to 0$ as $x \to -\infty$, so the link is sharply nonlinear for negative or near-zero linear predictors (e.g., $\text{softplus}(-2) \approx 0.13$, nothing like $-2$). Whether a response-scale prior actually lands in that near-linear region depends on the measurement scale of the outcome, not just the link function itself — the same nominal prior can behave very differently depending on whether an RT is coded in milliseconds or seconds.
+**By default, `cogmod_exgaussian()` uses an identity link for $\mu$ and a softplus link, $\text{softplus}(x) = \log(1+e^x)$, for $\sigma$ and $\tau$. The identity link for $\mu$ reflects the fact that $\mu$ is a location rather than a scale: the ex-Gaussian density is well defined for any real value of $\mu$, so there is nothing to gain from constraining it, and an identity link keeps every $\mu$ coefficient directly in milliseconds. This is the same link {brms}'s built-in `exgaussian()` family uses for its `mu`. The two scale parameters, $\sigma$ and $\tau$, must be strictly positive. Softplus enforces this positivity while behaving almost linearly away from zero ($\text{softplus}(x) \to x$ as $x \to \infty$), but it is sharply nonlinear for negative or near-zero linear predictors (e.g., $\text{softplus}(-2) \approx 0.13$, nothing like $-2$). Whether a response-scale prior actually lands in that near-linear region therefore depends on the measurement scale of the outcome: the same nominal prior can behave very differently depending on whether RT is coded in milliseconds or seconds.**
 
-Because of this scale-sensitivity, and because we would rather interpret every coefficient directly in `estimate_means()`/`estimate_contrasts()` output than reason about a link function at all, we do not use {cogmod}'s default softplus link in this paper. `rt_exgaussian()` accepts `link_mu`, `link_sigma`, and `link_tau` arguments so each parameter's link can be set independently; we use an identity link for $\mu$ and a log link for $\sigma$ and $\tau$ — the same links {brms}'s own built-in `exgaussian()` family uses for its location and scale parameters, and a familiar, scale-robust choice for enforcing positivity (unlike softplus, log's behavior does not depend on whether the parameter values happen to be small or large in absolute terms). The model is specified with `family = rt_exgaussian(link = "identity", link_sigma = "log", link_tau = "log")`.
+**Because of this scale-sensitivity, we do not use {cogmod}'s default softplus links for $\sigma$ and $\tau$ in this paper. `cogmod_exgaussian()` accepts `link_mu`, `link_sigma`, and `link_tau` arguments so each parameter's link can be set independently; we keep the identity link for $\mu$ and use a log link for $\sigma$ and $\tau$ — the same links {brms}'s own built-in `exgaussian()` family uses for its location and scale parameters, and a familiar, scale-robust choice for enforcing positivity (unlike softplus, log's behavior does not depend on whether the parameter values happen to be small or large in absolute terms). This also means the priors on $\tau$ have exactly the same form in the default and classical models. The model is specified with `family = cogmod_exgaussian(link_mu = "identity", link_sigma = "log", link_tau = "log")`. Because `link_mu = "identity"` is the {cogmod} default, it could be omitted, but we state it explicitly for clarity.**
 
-At the sampling level, the log-likelihood is written in Stan and calls the built-in `exp_mod_normal_lpdf()` function[^2], which implements the exponentially modified Gaussian density. That built-in function is parameterized by the rate of the exponential component rather than its mean, so $\tau$ is converted internally via $1/\tau$ before being passed in. The custom family simply relabels and re-links Stan's existing exponentially modified Gaussian implementation.
+**At the sampling level, the log-likelihood is written in Stan as a custom function[^2] and injected into the {brms}-generated Stan program via `cogmod_exgaussian_stanvars()`. It evaluates the same exponentially modified Gaussian density as Stan's built-in `exp_mod_normal_lpdf()` — parameterized by the mean of the exponential component, $\tau$, rather than its rate, $1/\tau$ — but computes the normal tail on the log scale, which keeps the density numerically stable far into the left tail of the distribution.**
 
-[^2]: <https://github.com/DominiqueMakowski/cogmod/blob/4b10ea5e00e02984d39c0749adf8dc0b9c4ab15b/R/rt_exgaussian_brms.R#L30-L37>
+[^2]: **<https://github.com/DominiqueMakowski/cogmod/blob/00b5daf2d26db32aa003831353efd41f72d1978d/R/model_exgaussian.R#L294-L365>**
+
+**All models in this paper are fit with the `stanli` backend [@stanli] via `backend = "stanli"`, available in the development version of {brms}. `stanli` interprets the Stan program over precompiled Stan Math functions rather than compiling it to C++, so models are ready to sample in seconds and no C++ toolchain is required, while producing the same log density and gradients as CmdStan. Readers who prefer CmdStan can substitute `backend = "cmdstanr"` without any other change to the code.**
 
 ### Prior Specification
 
@@ -764,16 +766,16 @@ fit_brms_new <- brm(
   ),
   data = d,
   prior = priors_classical,
-  family = rt_exgaussian(
-    link = "identity",
+  family = cogmod_exgaussian(
+    link_mu = "identity",
     link_sigma = "log",
     link_tau = "log"
   ), # {cogmod} family with identity/log links
-  stanvars = rt_exgaussian_stanvars(), # Stan code injected into the model
+  stanvars = cogmod_exgaussian_stanvars(), # Stan code injected into the model
   chains = 2,
   iter = 2000,
   warmup = 500,
-  backend = "cmdstanr",
+  backend = "stanli",
   cores = 4,
   seed = 1234,
   file = file.path(fits_dir, "fit-classical"), # cache: skip refitting if unchanged
@@ -943,7 +945,7 @@ tt(classical_contrast_tbl)
 
 The results seen in @tbl-classical-contrast are very similar to those from the default parameterization for $\tau$, but unlike the default model, the classical model's $\mu$ contrast directly recovers the simulated 50-ms shift in the Gaussian location.
 
-This example illustrates the central difference between the two parameterizations. The default {**`brms`**} ex-Gaussian model directly estimates the expected response and labels that parameter `mu`. The exponential component is labeled `beta`, although it corresponds to the classical $\tau$ parameter. In contrast, the `{cogmod}`'s `rt_exgaussian()` model uses `mu` for the Gaussian-location parameter and `tau` for the exponential mean, consistent with the classical parameterization commonly used in reaction-time research.
+This example illustrates the central difference between the two parameterizations. The default {**`brms`**} ex-Gaussian model directly estimates the expected response and labels that parameter `mu`. The exponential component is labeled `beta`, although it corresponds to the classical $\tau$ parameter. In contrast, **{cogmod}'s `cogmod_exgaussian()` model** uses `mu` for the Gaussian-location parameter and `tau` for the exponential mean, consistent with the classical parameterization commonly used in reaction-time research.
 
 @fig-abstract summarizes this simulation in a single picture: the two simulated distributions differ by 50 ms in the Gaussian location $\mu$, but only the classical parameterization's contrast on $\mu$ detects that difference — the default {brms} model's contrast (on $E(RT)$) does not.
 
@@ -1126,7 +1128,7 @@ In order to demonstrate how the difference between parameterizations can affect 
 
 To fit their ex-Gaussian models, @angele2023 used the built-in `exgaussian()` family in {brms}. As established above, the primary formula in default {brms} models the overall distributional mean $E(RT) = \mu_{\text{Gaussian}} + \tau$, despite assigning the label `mu` to this parameter. In their manuscript, @angele2023 interpreted regression effects on `mu` as changes in the location of the Gaussian component $\mu$.
 
-Here, we apply the classical ex-Gaussian parameterization using `{cogmod}`, modeling reaction times with maximal random intercepts and random slopes for participants (`source`) and items (`Target`) across both $\mu$ (Gaussian location) and $\tau$ (exponential mean). Reaction time is coded in milliseconds in this dataset. As discussed above, we fit this model with `link_mu = "identity"` and `link_sigma = link_tau = "log"` rather than {cogmod}'s default softplus links, so priors and raw model coefficients for $\mu$ are directly on the millisecond scale, and priors for $\sigma$ and $\tau$ are on the (familiar, scale-robust) log scale. As with the simulated example, all condition-specific estimates and contrasts are still obtained through `estimate_means()`/`estimate_contrasts()` rather than by reading the raw coefficients directly.
+Here, we apply the classical ex-Gaussian parameterization using `{cogmod}`, modeling reaction times with maximal random intercepts and random slopes for participants (`source`) and items (`Target`) across both $\mu$ (Gaussian location) and $\tau$ (exponential mean). Reaction time is coded in milliseconds in this dataset. As discussed above, we fit this model with `link_mu = "identity"` **(the {cogmod} default)** and `link_sigma = link_tau = "log"` rather than {cogmod}'s default softplus links **for the two scale parameters**, so priors and raw model coefficients for $\mu$ are directly on the millisecond scale, and priors for $\sigma$ and $\tau$ are on the (familiar, scale-robust) log scale. As with the simulated example, all condition-specific estimates and contrasts are still obtained through `estimate_means()`/`estimate_contrasts()` rather than by reading the raw coefficients directly.
 
 Prior specification for the classical model is summarized in @tbl-priors-real.
 
@@ -1216,16 +1218,15 @@ blmm_exp1_classical_rt <- brm(
   iter = 5000,
   chains = 4,
   prior = priors_classical,
-  family = rt_exgaussian(
-    link = "identity",
-    link_tau = "log",
-    link_sigma = "log"
+  family = cogmod_exgaussian(
+    link_mu = "identity",
+    link_sigma = "log",
+    link_tau = "log"
   ), # {cogmod} family with identity/log links
-  stanvars = rt_exgaussian_stanvars(), # Stan code injected into the model
-  init = 0,
+  stanvars = cogmod_exgaussian_stanvars(), # Stan code injected into the model
+  init = 0, # start all parameters at 0 on the unconstrained scale
   cores = 4,
-  backend = "cmdstanr",
-  threads = threading(2)
+  backend = "stanli"
 )
 ```
 

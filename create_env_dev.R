@@ -4,7 +4,6 @@
 required_packages <- c(
   "tidyverse",
   "fs",
-  "brms",
   "ggplot2",
   "ggdist",
   "tinytable",
@@ -73,7 +72,19 @@ rix(
     list(
       package_name = "cogmod",
       repo_url = "https://github.com/DominiqueMakowski/cogmod",
-      commit = "4b10ea5e00e02984d39c0749adf8dc0b9c4ab15b"
+      commit = "00b5daf2d26db32aa003831353efd41f72d1978d" # v0.3.6
+    ),
+    # Development brms: backend = "stanli" (brms#1966) is not on CRAN yet
+    list(
+      package_name = "brms",
+      repo_url = "https://github.com/paul-buerkner/brms",
+      commit = "426188cdb88b194676af43731fc88b8259d3bae7" # v2.23.2
+    ),
+    # stanli: Stan interpreter used as the brms backend
+    list(
+      package_name = "stanli",
+      repo_url = "https://github.com/seantalts/stanli",
+      commit = "f29a7cfc808ee5a5d7d14884ab4b85931eee156f" # v0.31.0
     )
   ),
   tex_pkgs = c(
