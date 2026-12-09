@@ -227,6 +227,9 @@ let
         rev = "f29a7cfc808ee5a5d7d14884ab4b85931eee156f";
         sha256 = "sha256-sB2QhlkzXJRRbMKFI7K7EuWncYccUEGyMuf2K2G7cwM=";
       };
+      # The R package lives in the repo's r/ subdirectory (rix does not
+      # know this; re-apply after regenerating default.nix).
+      postUnpack = "sourceRoot=$sourceRoot/r";
       propagatedBuildInputs = [ ];
     });
   

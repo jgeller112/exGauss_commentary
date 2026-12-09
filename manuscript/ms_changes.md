@@ -137,6 +137,12 @@ change.
   bayestestR, datawizard, modelbased, parameters, performance and cogmod
   depend on the GitHub-pinned insight/datawizard/bayestestR/parameters. cogmod
   now also depends on the GitHub-pinned brms, which has the stanli backend.
+- stanli's R package lives in the repo's `r/` subfolder, so its Nix block
+  needs `postUnpack = "sourceRoot=$sourceRoot/r";`. rix doesn't add this, so
+  re-apply it whenever `default.nix` is regenerated. Tested: the Nix-built
+  stanli installs its runtime and samples inside Nix R (macOS). The Linux
+  runtime it downloads needs only glibc >= 2.28 (C++ runtime compiled in), so
+  it should load in Nix R on the Ubuntu CI runner.
 - `install_cmdstan.R` (shell hook) now also runs `stanli::stanli_install()`
   (does nothing if already installed).
 - `nix-instantiate default.nix` evaluates cleanly; only nixpkgs deprecation
