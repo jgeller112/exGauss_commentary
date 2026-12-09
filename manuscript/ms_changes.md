@@ -125,8 +125,25 @@ Condition means in the Exp 1 table moved by ≤ 0.2 ms. The prime-duration
 effect on mu stays just under the ~97% pd threshold, so the text needs no
 change.
 
+### Nix environment (2026-12-09)
+
+- `default.nix` regenerated from `create_env_dev.R` with the rix snapshot
+  date moved from 2026-06-22 to **2026-12-07**, the latest available. That
+  snapshot ships R 4.6.2 instead of 4.6.0.
+- New pins: cogmod `00b5daf` (0.3.6), brms `426188c` (2.23.2, GitHub dev),
+  stanli `f29a7cf` (0.31.0). brms was removed from the CRAN package list.
+- Regenerating with rix again pointed the GitHub-pinned packages' dependencies
+  at the nixpkgs copies. Re-applied the fix from commit `4a06d89`, so
+  bayestestR, datawizard, modelbased, parameters, performance and cogmod
+  depend on the GitHub-pinned insight/datawizard/bayestestR/parameters. cogmod
+  now also depends on the GitHub-pinned brms, which has the stanli backend.
+- `install_cmdstan.R` (shell hook) now also runs `stanli::stanli_install()`
+  (does nothing if already installed).
+- `nix-instantiate default.nix` evaluates cleanly; only nixpkgs deprecation
+  warnings for `texlive.combine`. The full environment has not been built yet.
+
 ### Still to do
 
-- Regenerate `default.nix` from `create_env_dev.R` (needs `rix`, which
-  computes the Nix hashes for the new git pins), and add
-  `stanli::stanli_install()` to the shell hook.
+- Build the Nix shell once and re-render inside it. The package versions in
+  footnote 1 and the README (e.g., R 4.6.1) come from the local R that
+  rendered the paper, so update them if the Nix build's versions differ.
