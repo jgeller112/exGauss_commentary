@@ -68,7 +68,7 @@
 #  > ide = "positron",
 #  > project_path = ".",
 #  > overwrite = TRUE,
-#  > shell_hook = "Rscript install_cmdstan.R",
+#  > shell_hook = "Rscript install_stanli.R",
 #  > r_ver = "4.6.2")
 # It uses the `rstats-on-nix` fork of `nixpkgs` which provides improved
 # compatibility with older R versions and R packages for Linux/WSL and
@@ -291,7 +291,7 @@ let
     
     buildInputs = [ cmdstanr insight datawizard bayestestR parameters performance modelbased cogmod brms stanli rpkgs tex system_packages ];
     shellHook = ''
-    Rscript install_cmdstan.R
+    Rscript install_stanli.R
   '';
   }; 
 in

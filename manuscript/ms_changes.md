@@ -143,8 +143,16 @@ change.
   stanli installs its runtime and samples inside Nix R (macOS). The Linux
   runtime it downloads needs only glibc >= 2.28 (C++ runtime compiled in), so
   it should load in Nix R on the Ubuntu CI runner.
-- `install_cmdstan.R` (shell hook) now also runs `stanli::stanli_install()`
-  (does nothing if already installed).
+- CmdStan removed from the build: `install_cmdstan.R` → `install_stanli.R`
+  (shell hook; only runs `stanli::stanli_install()`, which does nothing if
+  already installed). CI caches `~/.cache/R/stanli` instead of `~/.cmdstan`.
+  The Dockerfile downloads the stanli runtime instead of building CmdStan.
+  The `cmdstanr` R package stays in the environment, so readers who install
+  CmdStan themselves can still use `backend = "cmdstanr"`.
+- Dockerfile: fixed the stale `COPY ms ./ms` → `COPY manuscript ./manuscript`.
+- README: stanli/brms-dev install instructions; CmdStan references removed;
+  `ms/` → `manuscript/` paths; new CI section; notes on the two hand edits
+  needed after regenerating `default.nix`.
 - `nix-instantiate default.nix` evaluates cleanly; only nixpkgs deprecation
   warnings for `texlive.combine`. The full environment has not been built yet.
 

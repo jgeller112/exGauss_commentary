@@ -47,14 +47,15 @@ jobs:
       - name: Build the pinned Nix environment
         run: nix-build --cores 2 --max-jobs 1
 
-      # CmdStan is installed by default.nix's shellHook (Rscript
-      # install_cmdstan.R) the first time the shell is entered. Caching
-      # ~/.cmdstan across runs means it's only compiled once.
-      - name: Cache CmdStan
+      # Models are fit with brms(backend = "stanli"). default.nix's shellHook
+      # (Rscript install_stanli.R) downloads stanli's prebuilt runtime
+      # (~17 MB) into the user cache on first entry; caching it skips the
+      # download on later runs. Bump the key when the stanli pin changes.
+      - name: Cache stanli runtime
         uses: actions/cache@v4
         with:
-          path: ~/.cmdstan
-          key: cmdstan-2.37.0-${{ runner.os }}
+          path: ~/.cache/R/stanli
+          key: stanli-runtime-v0.31.0-${{ runner.os }}
 
       # Renders every format declared in _quarto.yml (apaquarto-docx,
       # apaquarto-typst, apaquarto-html) for manuscript/ms.qmd.

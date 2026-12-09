@@ -114,7 +114,7 @@ rix(
     "fancyvrb",
     "anyfontsize"
   ),
-  shell_hook = "Rscript install_cmdstan.R",
+  shell_hook = "Rscript install_stanli.R",
   ide = "positron",
   project_path = ".",
   overwrite = TRUE
